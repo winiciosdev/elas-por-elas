@@ -19,9 +19,22 @@ public class ApiExceptionHandler {
         return response(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
-    @ExceptionHandler({IllegalArgumentException.class, DataIntegrityViolationException.class})
-    ResponseEntity<?> badRequest(Exception ex) {
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<?> illegalArgument(IllegalArgumentException ex) {
+        String msg = (ex.getMessage() != null && !ex.getMessage().isBlank())
+            ? ex.getMessage()
+            : "Dados inválidos.";
+        return response(HttpStatus.BAD_REQUEST, msg);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<?> integrity(DataIntegrityViolationException ex) {
         return response(HttpStatus.BAD_REQUEST, "Dados inválidos ou registro já existente.");
+    }
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    ResponseEntity<?> tooManyRequests(RateLimitExceededException ex) {
+        return response(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage());
     }
 
     @ExceptionHandler(BadCredentialsException.class)

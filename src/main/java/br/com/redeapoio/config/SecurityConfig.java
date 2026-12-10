@@ -36,10 +36,12 @@ public class SecurityConfig {
             .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers("/api/v1/auth/me").authenticated()
+                .requestMatchers("/api/v1/auth/me", "/api/v1/auth/refresh", "/api/v1/auth/alterar-senha").authenticated()
                 .requestMatchers("/api/v1/auth/**", "/api/v1/health", "/swagger-ui.html",
                     "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/profissionais/me").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/v1/profissionais/me", "/api/v1/profissionais/pendentes").authenticated()
+                .requestMatchers("/api/v1/rodas/moderacao/**", "/api/v1/rodas/*/moderacao/**").authenticated()
+                .requestMatchers("/api/v1/rodas", "/api/v1/rodas/*/mensagens", "/api/v1/rodas/mensagens/**").permitAll()
                 .requestMatchers(HttpMethod.GET,
                     "/api/v1/unidades/**", "/api/v1/tipos-servico/**", "/api/v1/profissionais/**").permitAll()
                 .anyRequest().authenticated())

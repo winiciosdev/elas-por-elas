@@ -30,4 +30,14 @@ public final class AuthDtos {
     public record UsuariaResponse(UUID id, String nome, String email, String cidadeUf, String role, Instant criadoEm) {}
     public record AuthResponse(String token, String tipo, long expiraEmMinutos, UsuariaResponse usuaria) {}
     public record AtualizarUsuariaRequest(@Size(max = 100) String cidadeUf) {}
+    public record AlterarSenhaRequest(
+        @NotBlank String senhaAtual,
+        @NotBlank @Size(min = 8, max = 72) String novaSenha
+    ) {}
+    public record RecuperarSenhaRequest(@NotBlank @Email @Size(max = 255) String email) {}
+    public record RedefinirSenhaRequest(
+        @NotBlank @Size(min = 16, max = 256) String token,
+        @NotBlank @Size(min = 8, max = 72) String novaSenha
+    ) {}
+    public record MensagemResponse(String mensagem) {}
 }

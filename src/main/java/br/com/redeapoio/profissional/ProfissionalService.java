@@ -39,6 +39,12 @@ public class ProfissionalService {
     }
 
     @Transactional(readOnly = true)
+    public List<ProfissionalDtos.Response> listarPendentes() {
+        return repository.findByAtivaTrueAndVerificadoEmIsNullOrderByCriadoEmAsc()
+            .stream().map(this::dto).toList();
+    }
+
+    @Transactional(readOnly = true)
     public ProfissionalDtos.Response buscar(UUID id) {
         var entity = repository.findById(id).filter(p -> p.isAtiva() && p.getVerificadoEm() != null)
             .orElseThrow(() -> new ResourceNotFoundException("Profissional não encontrada."));

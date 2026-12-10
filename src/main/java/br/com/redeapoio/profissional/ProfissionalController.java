@@ -26,6 +26,13 @@ public class ProfissionalController {
         return service.listar(cidadeUf);
     }
 
+    @GetMapping("/pendentes")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Listar profissionais pendentes de verificação", description = "Lista perfis ativos em análise aguardando aprovação da administração.")
+    public List<ProfissionalDtos.Response> listarPendentes() {
+        return service.listarPendentes();
+    }
+
     @GetMapping("/me")
     @Operation(summary = "Consultar perfil profissional da usuária logada", description = "Retorna o perfil profissional da usuária autenticada, inclusive em análise ou em pausa.")
     public ProfissionalDtos.Response meu(Authentication auth) {

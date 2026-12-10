@@ -42,5 +42,6 @@ public class Usuaria {
     public String getRole() { return role; }
     public Instant getCriadoEm() { return criadoEm; }
     public void setCidadeUf(String cidadeUf) { this.cidadeUf = cidadeUf; }
+    public void setSenhaHash(String senhaHash) { this.senhaHash = senhaHash; }
     public void tornarVoluntaria() { this.role = "VOLUNTARIA"; }
 }

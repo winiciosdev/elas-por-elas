@@ -5,4 +5,5 @@ public interface ProfissionalRepository extends JpaRepository<ProfissionalVolunt
     Optional<ProfissionalVoluntaria> findByUsuariaEmailIgnoreCase(String email);
     List<ProfissionalVoluntaria> findByAtivaTrueAndVerificadoEmIsNotNull();
     List<ProfissionalVoluntaria> findByAtivaTrueAndVerificadoEmIsNotNullAndCidadeUfContainingIgnoreCase(String cidadeUf);
+    List<ProfissionalVoluntaria> findByAtivaTrueAndVerificadoEmIsNullOrderByCriadoEmAsc();
 }

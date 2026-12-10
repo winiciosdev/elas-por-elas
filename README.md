@@ -1,180 +1,118 @@
-# Rede de Apoio — Backend
+# Elas por Elas — Back-End (`Elas-por-Elas-Back`)
 
-API REST em Java 21, Spring Boot 3.5, Maven, PostgreSQL, Spring Security e JWT.
+API REST em **Java 21**, **Spring Boot 3.5**, **Maven**, **PostgreSQL**, **Flyway**, **Spring Security** e **JWT**.
 
 ## Requisitos
-- Java 21
+- Java 21+
 - Maven 3.9+
-- Docker Engine e Docker Compose
+- PostgreSQL 15+ (via Docker Compose ou instalação local)
 
-## 1. Clonar o projeto e preparar o ambiente local
+## 1. Configuração do ambiente local
 
 ```bash
-git clone <url-do-repositorio>
-cd rede-apoio
 cp .env.example .env
 ```
 
-Edite o arquivo `.env` e ajuste os valores de:
-- `POSTGRES_PASSWORD`
-- `DB_PASSWORD`
-- `JWT_SECRET`
+Ajuste as variáveis reais no arquivo `.env` (nunca versione `.env` no Git):
 
-Exemplo:
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `DB_URL` | `jdbc:postgresql://localhost:5433/rede_apoio` | URL JDBC do PostgreSQL |
+| `DB_USERNAME` | `rede_apoio_app` | Usuário do banco |
+| `DB_PASSWORD` | `change-me` | Senha do banco |
+| `JWT_SECRET` | *(obrigatória)* | Chave Base64 com mínimo de 32 bytes (`openssl rand -base64 32`) |
+| `JWT_EXPIRATION_MINUTES` | `60` | Validade do JWT de acesso em minutos |
+| `SERVER_PORT` | `8080` | Porta HTTP da API |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5500,http://127.0.0.1:5500` | Origens liberadas (separadas por vírgula) |
+| `PASSWORD_RESET_BASE_URL` | `http://127.0.0.1:5500` | URL base do front-end usada no link de redefinição |
+| `PASSWORD_RESET_EXPIRATION_MINUTES` | `30` | Expiração do token de uso único (minutos) |
+| `PASSWORD_RESET_RATE_LIMIT_MAX` | `5` | Máximo de solicitações de recuperação por janela (IP/e-mail) |
+| `PASSWORD_RESET_RATE_LIMIT_WINDOW_MINUTES` | `15` | Janela do limite de tentativas (minutos) |
+| `MAIL_HOST` | *(vazio)* | Host SMTP (ex.: `localhost` para Mailpit/SMTP de teste) |
+| `MAIL_PORT` | `1025` | Porta SMTP |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | *(vazio)* | Credenciais SMTP (quando `MAIL_SMTP_AUTH=true`) |
+| `MAIL_SMTP_AUTH` / `MAIL_SMTP_STARTTLS` | `false` | Autenticação e STARTTLS SMTP |
+| `MAIL_FROM` | `nao-responder@elasporelas.org.br` | Remetente dos e-mails de redefinição |
 
-```dotenv
-POSTGRES_DB=rede_apoio
-POSTGRES_USER=rede_apoio_app
-POSTGRES_PASSWORD=sua_senha_forte
-POSTGRES_PORT=5433
-DB_URL=jdbc:postgresql://localhost:5433/rede_apoio
-DB_USERNAME=rede_apoio_app
-DB_PASSWORD=sua_senha_forte
-JWT_SECRET=BASE64_SECRET_WITH_AT_LEAST_32_BYTES_CHANGE_THIS_VALUE
-JWT_EXPIRATION_MINUTES=60
-```
-
-`JWT_SECRET` deve ser uma chave Base64 válida com pelo menos 32 bytes. Gere uma com:
-
-```bash
-openssl rand -base64 32
-```
-
-O projeto usa `spring-dotenv`, então o arquivo `.env` é carregado automaticamente no startup do Spring Boot. O Docker Compose também lê `.env` automaticamente.
-
-## 2. Subir o PostgreSQL
+## 2. Subir PostgreSQL, compilar e iniciar a API
 
 ```bash
 docker compose up -d
-docker compose ps
+mvn clean package
+java -jar target/rede-apoio-1.0.0.jar
 ```
 
-## 3. Iniciar a API
+Na subida, o Flyway aplica automaticamente as migrations **V1 a V6**:
+- `V1` estrutura base (`usuaria`, `endereco`, `unidade_apoio`, `tipo_servico`, `profissional_voluntaria`, `meu_apoio`)
+- `V2` vínculo `profissional_unidade`
+- `V3` integração com front-end (códigos de serviço, categorias, modalidades, lat/lng)
+- `V4` seed de 8 unidades públicas de apoio em Pernambuco
+- `V5` Roda de Conversa anônima (`roda_mensagem`, `roda_denuncia`, `turno_moderacao`)
+- `V6` tokens seguros (hash SHA-256) de recuperação de senha (`token_recuperacao_senha`)
 
-Sem precisar executar `source .env` nem export manual:
-
-```bash
-mvn clean verify
-mvn spring-boot:run
-```
-
-A aplicação aplica automaticamente as migrations Flyway no primeiro startup.
-
-## 4. Endpoints úteis
-
+### Documentação e saúde
 - Health: `GET http://localhost:8080/api/v1/health`
-- Swagger: `http://localhost:8080/swagger-ui.html`
-- OpenAPI: `http://localhost:8080/v3/api-docs`
+- Swagger UI: `http://localhost:8080/swagger-ui.html`
+- OpenAPI JSON: `http://localhost:8080/v3/api-docs`
 
-## 5. Cadastro e login
+## 3. Executar os testes de integração
 
-Cadastro:
-
-```bash
-curl -X POST http://localhost:8080/api/v1/auth/cadastro \
-  -H 'Content-Type: application/json' \
-  -d '{"nome":"Maria Exemplo","email":"teste@example.com","senha":"SenhaForte123","cidadeUf":"Recife, PE"}'
-```
-
-Login:
+Os testes rodam contra um PostgreSQL de teste (nunca use banco de produção):
 
 ```bash
-curl -X POST http://localhost:8080/api/v1/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"teste@example.com","senha":"SenhaForte123"}'
+DB_URL=jdbc:postgresql://localhost:5433/rede_apoio_test \
+DB_USERNAME=rede_apoio_app \
+DB_PASSWORD=SUA_SENHA_DE_TESTE \
+JWT_SECRET="$(openssl rand -base64 32)" \
+mvn clean verify
 ```
 
-Copie o token retornado e envie `Authorization: Bearer SEU_TOKEN` para rotas autenticadas.
+Os testes cobrem:
+- `AuthAndSecurityIntegrationTest`: recuperação de senha (resposta idêntica para e-mails desconhecidos e cadastrados, geração/envio de link, armazenamento apenas do hash SHA-256, redefinição, bloqueio de reuso e token expirado, rate limit `429`), troca de senha autenticada, renovação de sessão (`/auth/refresh`) e permissões por perfil (`401`/`403`/`200`).
+- `RodaConversaIntegrationTest`: listagem de rodas, bloqueio de PII no servidor, publicação, apoio, denúncia, detecção automática de risco (`PERIGO_AGORA`/`RISCO_VIDA`), moderação e escala de turnos.
 
-## 6. Endpoints implementados
+## 4. Rotas da API (`/api/v1`)
 
 ### Autenticação e conta
-- `POST /api/v1/auth/cadastro`
-- `POST /api/v1/auth/login`
-- `GET /api/v1/auth/me`
-- `PATCH /api/v1/auth/me`
+- `POST /api/v1/auth/cadastro` — cadastra usuária (`USER`)
+- `POST /api/v1/auth/cadastro-voluntaria` — cadastra conta (`VOLUNTARIA`) + perfil `EM_ANALISE`
+- `POST /api/v1/auth/login` — autenticação JWT
+- `GET /api/v1/auth/me` *(autenticada)* — perfil da usuária logada
+- `PATCH /api/v1/auth/me` *(autenticada)* — atualiza `cidadeUf`
+- `POST /api/v1/auth/refresh` *(autenticada)* — emite novo JWT
+- `POST /api/v1/auth/alterar-senha` *(autenticada)* — troca senha validando a atual
+- `POST /api/v1/auth/recuperar-senha` — solicita link de uso único por e-mail (com rate limit)
+- `POST /api/v1/auth/redefinir-senha` — redefine senha validando token único e não expirado
 
-### Unidades de apoio
-- `GET /api/v1/unidades?cidade=Recife&bairro=Boa Vista`
-- `GET /api/v1/unidades/{id}`
-- `POST /api/v1/unidades` (ADMIN)
-- `PUT /api/v1/unidades/{id}` (ADMIN)
-- `DELETE /api/v1/unidades/{id}` (ADMIN)
-- `POST /api/v1/unidades/{id}/verificacao` (ADMIN)
-
-### Tipos de serviço
-- `GET /api/v1/tipos-servico`
-- `GET /api/v1/tipos-servico/{id}`
-- `POST /api/v1/tipos-servico` (ADMIN)
-- `PUT /api/v1/tipos-servico/{id}` (ADMIN)
-- `DELETE /api/v1/tipos-servico/{id}` (ADMIN)
+### Unidades de apoio e tipos de serviço
+- `GET /api/v1/unidades`, `GET /api/v1/unidades/{id}`
+- `POST /api/v1/unidades`, `PUT /api/v1/unidades/{id}`, `DELETE /api/v1/unidades/{id}`, `POST /api/v1/unidades/{id}/verificacao` *(ADMIN)*
+- `GET /api/v1/tipos-servico`, `GET /api/v1/tipos-servico/{id}`
+- `POST/PUT/DELETE /api/v1/tipos-servico` *(ADMIN)*
 
 ### Profissionais voluntárias
-- `GET /api/v1/profissionais?cidadeUf=Recife` (somente perfis ativos e verificados)
-- `GET /api/v1/profissionais/{id}`
-- `GET /api/v1/profissionais/me` (perfil da usuária logada, inclusive em análise ou em pausa)
-- `POST /api/v1/profissionais/me`
-- `PUT /api/v1/profissionais/me`
-- `PATCH /api/v1/profissionais/me/disponibilidade` (`{"disponivel": true|false}`)
-- `DELETE /api/v1/profissionais/me` (desativa perfil)
-- `POST /api/v1/profissionais/{id}/verificacao` (ADMIN)
-- `POST /api/v1/auth/cadastro-voluntaria`: cria a conta (role `VOLUNTARIA`) e o perfil em análise numa única chamada, usado pelo front-end.
+- `GET /api/v1/profissionais`, `GET /api/v1/profissionais/{id}` (somente ativas e verificadas)
+- `GET /api/v1/profissionais/me`, `POST/PUT/DELETE /api/v1/profissionais/me`, `PATCH /api/v1/profissionais/me/disponibilidade` *(autenticada)*
+- `GET /api/v1/profissionais/pendentes` *(ADMIN)*
+- `POST /api/v1/profissionais/{id}/verificacao` *(ADMIN)*
 
-O perfil só aparece nas listagens públicas depois da verificação por um ADMIN.
+### Meu Apoio (favoritos)
+- `GET /api/v1/meu-apoio`, `POST /api/v1/meu-apoio`, `DELETE /api/v1/meu-apoio/{id}` *(autenticada)*
 
-### Integração com o front-end
-- CORS liberado para `CORS_ALLOWED_ORIGINS` (padrão: `http://localhost:5500,http://127.0.0.1:5500`, a porta do Live Server).
-- `JWT_SECRET` não tem mais valor padrão: a API não sobe sem ele.
-- A migration `V3__integracao_frontend.sql` adiciona `codigo` aos tipos de serviço (`PSICOLOGICO`, `JURIDICO`, `ASSISTENCIA_SOCIAL`, `SAUDE_MULHER`, `VIOLENCIA_DOMESTICA`, `ORIENTACAO_PROFISSIONAL`, `APOIO_FINANCEIRO`, `DELEGACIA`, `OUTROS`) e novos campos em profissionais e unidades (categoria, horário, modalidades, latitude/longitude).
-- Chat, rodas, moderação e materiais do front continuam simulados (sem endpoints).
+### Roda de Conversa e Moderação
+- `GET /api/v1/rodas` — lista as 4 rodas temáticas e mensagens ativas
+- `POST /api/v1/rodas/{slug}/mensagens` — publica mensagem anônima (anti-PII + detecção `190`/`188`)
+- `POST /api/v1/rodas/mensagens/{id}/apoiar` — reage com apoio
+- `POST /api/v1/rodas/mensagens/{id}/denunciar` — envia mensagem para fila de moderação
+- `GET /api/v1/rodas/moderacao` *(VOLUNTARIA / ADMIN)* — alertas de risco, denúncias e turnos
+- `POST /api/v1/rodas/moderacao/denuncias/{id}/decisao` *(VOLUNTARIA / ADMIN)* — `REMOVER`, `BLOQUEAR` ou `MANTER`
+- `POST /api/v1/rodas/moderacao/alertas/{mensagemId}/acompanhado` *(VOLUNTARIA / ADMIN)*
+- `DELETE /api/v1/rodas/moderacao/mensagens/{mensagemId}` *(VOLUNTARIA / ADMIN)*
+- `POST /api/v1/rodas/{slug}/moderacao/responder` *(VOLUNTARIA / ADMIN)*
+- `POST /api/v1/rodas/moderacao/turnos/{turnoId}/alternar` *(VOLUNTARIA / ADMIN)*
 
-No cadastro/atualização de perfil profissional, o campo `unidadeIds` é opcional e permite vincular a profissional a várias unidades de apoio:
-```json
-{
-  "tipoServicoId": "UUID-DO-TIPO",
-  "registroProfissional": "CRP-00000",
-  "biografia": "Atendimento psicológico voluntário.",
-  "cidadeUf": "Recife, PE",
-  "unidadeIds": ["UUID-DA-UNIDADE-1", "UUID-DA-UNIDADE-2"]
-}
-```
-
-### Meu Apoio
-- `GET /api/v1/meu-apoio`
-- `POST /api/v1/meu-apoio`
-- `DELETE /api/v1/meu-apoio/{id}`
-
-Exemplo de favorito de unidade:
-```json
-{"unidadeId":"UUID-DA-UNIDADE","profissionalId":null}
-```
-Exemplo de favorito de profissional:
-```json
-{"unidadeId":null,"profissionalId":"UUID-DA-PROFISSIONAL"}
-```
-
-## 7. Criar o primeiro administrador
-
-Por segurança, o cadastro público sempre cria usuários com role `USER`.
-Após registrar sua conta, promova-a manualmente no banco local:
-
-```bash
-docker compose exec postgres psql -U rede_apoio_app -d rede_apoio
-```
+## 5. Promover uma conta a ADMIN (ambiente local)
 
 ```sql
 UPDATE usuaria SET role = 'ADMIN' WHERE email = 'seu-email@example.com';
 ```
-
-Saia com `\q` e faça login novamente para obter um token com a role atualizada.
-
-## Observações importantes
-
-- Não faça commit do arquivo `.env`.
-- Use HTTPS em ambientes publicados e segredos gerenciados no ambiente de deploy.
-- O projeto é uma base MVP; antes de produção, adicione rate limiting no login, política de recuperação de senha, auditoria de ações administrativas, paginação, logs estruturados e testes de integração completos.
-- A verificação de credenciais e unidades exige ADMIN.
-- `GET /api/v1/health` verifica apenas que a aplicação responde; não é uma verificação profunda de dependências.
-
-## Modelo normalizado atualizado
-A migration cria também `endereco` (CEP, logradouro, bairro, cidade/UF e coordenadas), `profissional_servico`, `profissional_unidade`, colunas de estado de moderação e as chaves estrangeiras opcionais/obrigatórias previstas no modelo. O MVP preserva temporariamente alguns campos antigos de cidade/endereço utilizados pelos endpoints existentes para facilitar a transição; use `endereco_id` como referência normalizada nos novos fluxos. `MEU_APOIO` tem CHECK para garantir que apenas um alvo seja preenchido.
